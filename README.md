@@ -42,8 +42,8 @@ cloud-architecture-review/
 **Claude Code**: copia la cartella in `~/.claude/skills/` (per tutti i progetti) oppure in `.claude/skills/` dentro il repository.
 
 ```bash
-git clone https://github.com/<utente>/<repo>.git
-cp -r <repo>/cloud-architecture-review ~/.claude/skills/
+git clone https://github.com/GabrieleSqueo/cloud-architecture-review.git
+cp -r cloud-architecture-review/cloud-architecture-review ~/.claude/skills/
 ```
 
 ## Utilizzo
