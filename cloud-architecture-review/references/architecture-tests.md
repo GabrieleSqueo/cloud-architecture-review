@@ -70,7 +70,8 @@ public class ArchitectureTests
                 "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore",
                 "Azure.Messaging", "MassTransit", "Shop.Order.Infrastructure", "Shop.Order.Api")
             .GetResult();
-        Assert.True(result.IsSuccessful, string.Join(", ", result.FailingTypeNames ?? []));
+        Assert.True(result.IsSuccessful,
+            string.Join(", ", result.FailingTypeNames ?? Array.Empty<string>()));
     }
 }
 ```
@@ -82,6 +83,7 @@ Dipendenza: `import-linter`. Configurazione in `pyproject.toml` (o `.importlinte
 ```toml
 [tool.importlinter]
 root_package = "order_service"
+include_external_packages = true   # necessario per vietare pacchetti esterni (sqlalchemy, fastapi...)
 
 [[tool.importlinter.contracts]]
 name = "Architettura esagonale"
@@ -133,22 +135,26 @@ module.exports = {
 Usa i package `internal/` per impedire import tra servizi e uno strumento come `go-arch-lint` o `depguard` (golangci-lint):
 
 ```yaml
-# .golangci.yml
+# .golangci.yml (formato golangci-lint v2; nella v1 la sezione si chiama `linters-settings`)
+version: "2"
 linters:
   enable: [depguard]
-linters-settings:
-  depguard:
-    rules:
-      domain:
-        files: ["**/internal/domain/**"]
-        deny:
-          - pkg: "database/sql"
-            desc: "il dominio non accede al DB"
-          - pkg: "net/http"
-            desc: "il dominio non dipende dal trasporto"
-          - pkg: "github.com/segmentio/kafka-go"
-            desc: "il dominio non conosce il broker"
+  settings:
+    depguard:
+      rules:
+        domain:
+          files: ["**/internal/domain/**/*.go"]
+          deny:
+            - pkg: "database/sql"
+              desc: "il dominio non accede al DB"
+            - pkg: "net/http"
+              desc: "il dominio non dipende dal trasporto"
+            - pkg: "github.com/segmentio/kafka-go"
+              desc: "il dominio non conosce il broker"
 ```
+
+## Inserimento in CI
+I test ArchUnit e NetArchTest girano con la normale suite di test (`mvn test`, `gradle test`, `dotnet test`). Per gli altri strumenti aggiungi un passo dedicato alla pipeline: `lint-imports`, `npx depcruise src --config .dependency-cruiser.cjs`, `golangci-lint run`. Indica all'utente il comando esatto per la sua pipeline.
 
 ## Oltre la struttura
 Se emergono finding su eventi e saga, proponi anche test di comportamento mirati (non solo architetturali):

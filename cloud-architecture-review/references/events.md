@@ -19,6 +19,7 @@
 ### Consumo affidabile (lato consumer)
 - [ ] I consumer sono **idempotenti**: assumi consegna at-least-once. Tecniche: tabella di messaggi processati (inbox / dedup per message id) nella stessa transazione dell'effetto, operazioni naturalmente idempotenti (upsert, set di stato), version check.
 - [ ] Commit/ack dell'offset **dopo** aver processato e salvato l'effetto, non prima (altrimenti perdita di messaggi in caso di crash).
+- [ ] Con SQS/Service Bus/Pub/Sub, il **visibility timeout / lock duration / ack deadline** è più lungo del tempo massimo di elaborazione (o viene rinnovato): altrimenti il messaggio torna visibile e viene elaborato in parallelo da un'altra istanza.
 - [ ] Gestione dei **poison message**: retry limitati con backoff, poi **dead letter queue**; la DLQ è monitorata e c'è una procedura di reprocessing.
 - [ ] Nessuna eccezione non gestita che blocca la partizione/coda per sempre.
 
@@ -41,7 +42,7 @@
 
 ## Segnali nel codice
 - `repository.save(x); producer.send(event);` nello stesso metodo, senza outbox → dual write.
-- `enable.auto.commit=true` in Kafka con processing che può fallire → possibile perdita.
+- `enable.auto.commit=true` in Kafka **con elaborazione asincrona** (messaggi passati a un thread pool o a un altro task e poll che continua): l'offset viene salvato prima che l'elaborazione finisca → perdita di messaggi in caso di crash. Con elaborazione sincrona nel loop di poll il client Java resta at-least-once, quindi verifica come vengono elaborati i messaggi prima di segnalarlo. Spring Kafka disattiva l'auto-commit di default e usa gli `AckMode` del container.
 - Handler senza alcun controllo di duplicati che fanno `INSERT` o incrementi (`balance += amount`).
 - Classi entità JPA passate direttamente al serializer del producer.
 - Assenza di configurazione DLQ (`DeadLetterPublishingRecoverer`, redrive policy SQS, `maxDeliveryCount` Service Bus).

@@ -1,6 +1,6 @@
 # Template del report
 
-```markdown
+~~~~markdown
 # Revisione architetturale – <nome sistema>
 
 ## Sintesi
@@ -22,7 +22,10 @@ flowchart LR
   broker --> payment[payment-service]
 ```
 
-Assunzioni fatte: <elenco, se ce ne sono>
+## Copertura
+- Revisionato: <servizi, flussi, documenti effettivamente letti>
+- Non revisionato: <cosa è rimasto fuori e perché>
+- Assunzioni: <elenco, se ce ne sono>
 
 ## Finding
 
@@ -44,7 +47,7 @@ Assunzioni fatte: <elenco, se ce ne sono>
 
 ## Test architetturali proposti
 <File di test pronto da aggiungere (ArchUnit / NetArchTest / import-linter / dependency-cruiser / depguard), con la dipendenza da installare e i finding che protegge.>
-```
+~~~~
 
 Note:
 - Numera i finding (F1, F2...) per poterli citare nel piano d'azione.

@@ -1,0 +1,33 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Test dello scanner
+        run: python -m unittest discover -s tests -v
+      - name: Controllo frontmatter di SKILL.md
+        run: |
+          python - <<'PY'
+          import re, sys
+          text = open("cloud-architecture-review/SKILL.md", encoding="utf-8").read()
+          m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+          if not m:
+              sys.exit("Frontmatter mancante")
+          fm = dict(line.split(":", 1) for line in m.group(1).splitlines() if ":" in line)
+          name, desc = fm.get("name", "").strip(), fm.get("description", "").strip()
+          assert re.fullmatch(r"[a-z0-9-]{1,64}", name), "name non valido"
+          assert 0 < len(desc) <= 1024, f"description lunga {len(desc)} caratteri (max 1024)"
+          print("OK:", name, len(desc), "caratteri di descrizione")
+          PY

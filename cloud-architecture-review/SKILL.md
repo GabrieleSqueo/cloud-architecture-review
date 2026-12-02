@@ -1,6 +1,6 @@
 ---
 name: cloud-architecture-review
-description: Revisiona e verifica la progettazione e il corretto funzionamento di sistemi cloud-native a microservizi - decomposizione in servizi e bounded context, Saga pattern (orchestrazione/coreografia, compensazioni), architettura esagonale Ports and Adapters, architettura event-driven (outbox, idempotenza, versioning degli eventi, DLQ), CQRS ed Event Sourcing, DDD tattico (aggregati, invarianti) - e genera test architetturali (ArchUnit, NetArchTest, import-linter, dependency-cruiser) da mettere in CI. Usa questa skill ogni volta che l'utente chiede di revisionare, validare, verificare o migliorare un'architettura a microservizi, un repository con più servizi, un diagramma o documento di design cloud, un flusso di transazioni distribuite, un sistema con Kafka/RabbitMQ/SQS/EventBridge/Service Bus, un event store o delle proiezioni CQRS, il disegno degli aggregati, o chiede "è progettato bene?", "dove si rompe?", "manca qualcosa?", anche se non nomina esplicitamente saga, esagonale o eventi.
+description: Revisiona e verifica progettazione e corretto funzionamento di sistemi cloud-native a microservizi - bounded context, Saga pattern e compensazioni, Ports and Adapters (esagonale), architettura a eventi (outbox, idempotenza, DLQ, versioning), CQRS/Event Sourcing, aggregati DDD - e genera test architetturali per la CI (ArchUnit, NetArchTest, import-linter, dependency-cruiser). Usala ogni volta che l'utente chiede di revisionare, validare o migliorare un'architettura a microservizi, un repo con più servizi, un design o diagramma cloud, una transazione distribuita, un sistema con Kafka/RabbitMQ/SQS/Service Bus o un event store, o chiede "è progettato bene?", "dove si rompe?", "manca qualcosa?", anche senza nominare saga, esagonale o eventi.
 ---
 
 # Cloud Architecture Review
@@ -19,14 +19,23 @@ L'input può essere di tre tipi, spesso combinati:
 
 Se hai sia codice che design, il valore più alto sta nelle **discrepanze** tra i due: un design che dichiara "outbox pattern" mentre il codice fa `save()` e poi `publish()` in due passi è un finding critico.
 
-Se c'è un repository, esegui prima lo scanner per avere una mappa rapida:
+Se c'è un repository, esegui prima lo scanner incluso in questa skill (`scripts/scan_repo.py`, nella cartella della skill; Python 3, nessuna dipendenza):
 
 ```bash
-python scripts/scan_repo.py <percorso-repo>            # report leggibile
-python scripts/scan_repo.py <percorso-repo> --json     # output strutturato
+python <cartella-skill>/scripts/scan_repo.py <percorso-repo>          # report leggibile
+python <cartella-skill>/scripts/scan_repo.py <percorso-repo> --json   # output strutturato
 ```
 
-Lo scanner è euristico: individua servizi, broker e librerie di messaging, indizi di outbox/saga/idempotenza, possibili database condivisi e import di framework dentro le cartelle di dominio. Usa i suoi risultati come **punti da verificare leggendo il codice**, mai come finding già confermati.
+Restituisce una tabella per servizio (messaging, outbox/CDC, idempotenza, DLQ, saga, circuit breaker, tracing, version, test architetturali), i database usati da più servizi, i possibili dual write e gli import di infrastruttura nelle cartelle di dominio (Java/Kotlin, C#, Python, TS/JS, Go). Leggilo così:
+- **✔/✘ sono indizi testuali**, non verdetti: un ✘ significa "non ho trovato la parola", quindi è un posto dove guardare, non un finding.
+- Parti dalle combinazioni più rischiose: un servizio con messaging ma ✘ su Outbox/CDC, Idempotenza o DLQ; un database condiviso; un dual write.
+- Prima di riportare un finding apri il file e conferma. Se non hai potuto confermarlo, scrivilo come "da verificare".
+
+### Repository grandi
+Non provare a leggere tutto. Usa lo scanner e la struttura delle cartelle per scegliere i **2-3 flussi di business più critici** (quelli che toccano soldi, stock o più servizi) e seguili end-to-end attraverso i servizi: handler in ingresso → caso d'uso → persistenza → pubblicazione → consumer a valle → compensazioni. Una revisione profonda di pochi flussi trova più problemi reali di una lettura superficiale di tutto. Nel report dichiara sempre cosa hai revisionato e cosa no (sezione "Copertura").
+
+### Diagrammi e documenti
+Se il design arriva come immagine o documento, ricostruisci prima la mappa (servizi, dati posseduti, messaggi scambiati, sincrono/asincrono) e falla confermare se ci sono ambiguità importanti. Su un design dichiarato i finding riguardano ciò che il design garantisce o lascia scoperto (es. "il diagramma non dice cosa succede se il pagamento fallisce dopo la riserva di magazzino"), non dettagli implementativi che non puoi vedere.
 
 ## 2. Le aree di verifica
 
@@ -72,7 +81,7 @@ Se l'utente chiede solo il report, metti i test in una sezione finale breve oppu
 
 ## 5. Classificazione dei finding
 
-Assegna a ogni finding una severità, in base all'impatto reale e non alla distanza dalla teoria:
+Assegna a ogni finding una severità, in base all'impatto reale e non alla distanza dalla teoria. Ogni finding deve indicare **dove** (file:riga per il codice, elemento per il design) e lo **scenario concreto** che porta al danno: un finding senza scenario è un'opinione.
 
 - **🔴 Critico**: perdita o corruzione di dati, incoerenza permanente, doppio addebito, saga che può bloccarsi senza recupero, falla di sicurezza.
 - **🟠 Alto**: accoppiamento che impedisce deploy indipendenti, assenza di gestione dei guasti su un percorso principale, impossibilità di evolvere gli eventi.
@@ -87,9 +96,10 @@ Usa il template in `references/report-template.md`. In sintesi:
 
 1. **Sintesi** (3-5 righe): giudizio complessivo e i 3 problemi più importanti.
 2. **Mappa del sistema**: servizi, responsabilità, comunicazioni (sincrone/asincrone), broker, database. Se aiuta, un diagramma Mermaid.
-3. **Finding** ordinati per severità, ognuno con: area, dove (file:riga o elemento del design), problema, scenario di fallimento, correzione proposta (con snippet se utile).
-4. **Punti di forza**.
-5. **Piano d'azione** prioritizzato.
-6. **Test architetturali proposti** (quando la revisione riguarda codice).
+3. **Copertura**: cosa hai revisionato, cosa no, assunzioni.
+4. **Finding** ordinati per severità, ognuno con: area, dove (file:riga o elemento del design), problema, scenario di fallimento, correzione proposta (con snippet se utile).
+5. **Punti di forza**.
+6. **Piano d'azione** prioritizzato.
+7. **Test architetturali proposti** (quando la revisione riguarda codice).
 
 Per revisioni piccole (un singolo file, una domanda puntuale) non serve il report completo: rispondi direttamente con i finding pertinenti.

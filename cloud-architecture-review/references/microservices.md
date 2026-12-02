@@ -20,14 +20,16 @@
 
 ### Resilienza
 - [ ] Ogni chiamata remota ha **timeout** esplicito (i default delle librerie sono spesso infiniti o troppo lunghi).
-- [ ] **Retry** con backoff esponenziale e jitter, solo su operazioni idempotenti.
+- [ ] **Retry** con backoff esponenziale e jitter, solo su operazioni idempotenti (o rese tali con una idempotency key).
+- [ ] I retry non si **moltiplicano tra i livelli**: 3 tentativi nel gateway × 3 nel servizio A × 3 nel servizio B = 27 chiamate sul servizio C quando è già in difficoltà. Retry in un solo livello, o con un retry budget.
+- [ ] I timeout sono **coerenti lungo la catena**: il timeout del chiamante è maggiore della somma di quelli a valle, altrimenti il lavoro prosegue dopo che il chiamante ha già rinunciato.
 - [ ] **Circuit breaker** e/o bulkhead sulle dipendenze critiche.
 - [ ] Degrado controllato (fallback, cache) dove ha senso per il business.
 
 ### Operatività cloud
 - [ ] Servizi **stateless** a livello di processo (stato in DB/cache esterna), quindi scalabili orizzontalmente.
 - [ ] Configurazione da ambiente/secret manager, non hard-coded (12-factor).
-- [ ] Health check distinti per **liveness** e **readiness**; la readiness verifica le dipendenze necessarie.
+- [ ] Health check distinti per **liveness** e **readiness**. La liveness **non** controlla dipendenze esterne (altrimenti un DB lento fa riavviare tutti i pod). La readiness può controllare le risorse proprie indispensabili (il proprio DB), ma non altri microservizi: se tutti i servizi dichiarano "non pronto" quando uno a valle è giù, un singolo guasto spegne l'intero sistema a cascata.
 - [ ] Graceful shutdown: gestione di SIGTERM, completamento delle richieste in corso, stop del consumo dai broker prima della chiusura.
 - [ ] Osservabilità: log strutturati, **correlation/trace id propagato** (OpenTelemetry), metriche RED (rate, errors, duration).
 - [ ] Sicurezza tra servizi: autenticazione service-to-service (mTLS, token), nessun secret nel repo.
